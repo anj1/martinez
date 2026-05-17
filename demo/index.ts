@@ -87,6 +87,9 @@ switch (mode) {
   case "fatal4":
     file = "fatal4.geojson";
     break;
+  case "payloads":
+    file = "payload_rectangles.geojson";
+    break;
   case "rectangles":
     file = "rectangles.geojson";
     break;
@@ -138,6 +141,7 @@ map.addControl(
 );
 
 const drawnItems = (window.drawnItems = L.geoJSON().addTo(map));
+const payloadEdges = L.layerGroup().addTo(map);
 let rawData: any = null;
 
 function loadData(path: string) {
@@ -148,12 +152,14 @@ function loadData(path: string) {
       drawnItems.addData(json);
       rawData = json;
       map.fitBounds(drawnItems.getBounds().pad(0.05), { animate: false });
+      if (mode === "payloads") run(OPERATIONS.INTERSECTION);
     });
 }
 
 function clear() {
   drawnItems.clearLayers();
   results.clearLayers();
+  payloadEdges.clearLayers();
   rawData = null;
 }
 
@@ -166,6 +172,64 @@ function getClippingPoly(layers: L.Layer[]): any {
   return (layers[1] as any).toGeoJSON();
 }
 
+function normalizeGeometryCoordinates(feature: any): any[] {
+  return feature.geometry.type === "Polygon"
+    ? [feature.geometry.coordinates]
+    : feature.geometry.coordinates;
+}
+
+function buildPayloadPolygon(polygon: any, source: string, polygonIndex: number) {
+  const colors = source === "Subject"
+    ? ["#0f766e", "#2563eb", "#7c3aed", "#db2777"]
+    : ["#ea580c", "#ca8a04", "#65a30d", "#0891b2"];
+
+  return polygon.map((ring: any, ringIndex: number) =>
+    ring.slice(0, -1).map((_: any, edgeIndex: number) => ({
+      source,
+      polygonIndex,
+      ringIndex,
+      edgeIndex,
+      color: colors[edgeIndex % colors.length],
+      label: `${source} p${polygonIndex} r${ringIndex} e${edgeIndex}`,
+    }))
+  );
+}
+
+function buildPayloads(feature: any, source: string) {
+  if (feature.geometry.type === "Polygon") {
+    return buildPayloadPolygon(feature.geometry.coordinates, source, 0);
+  }
+
+  return feature.geometry.coordinates.map((polygon: any, polygonIndex: number) =>
+    buildPayloadPolygon(polygon, source, polygonIndex)
+  );
+}
+
+function toLatLng(point: [number, number]): [number, number] {
+  return [point[1], point[0]];
+}
+
+function renderPayloadEdges(result: any) {
+  payloadEdges.clearLayers();
+  if (result == null) return;
+
+  result.coordinates.forEach((polygon: any, polygonIndex: number) => {
+    polygon.forEach((ring: any, ringIndex: number) => {
+      const ringPayloads = result.payloads[polygonIndex][ringIndex];
+      for (let edgeIndex = 0; edgeIndex < ringPayloads.length; edgeIndex++) {
+        const payload = ringPayloads[edgeIndex];
+        L.polyline([toLatLng(ring[edgeIndex]), toLatLng(ring[edgeIndex + 1])], {
+          color: payload?.color || "#111827",
+          weight: 5,
+          opacity: 0.85,
+        })
+          .bindTooltip(payload?.label || "unlabeled edge", { sticky: true })
+          .addTo(payloadEdges);
+      }
+    });
+  });
+}
+
 function run(op: number) {
   const layers = drawnItems.getLayers();
   if (layers.length < 2) return;
@@ -173,7 +237,7 @@ function run(op: number) {
     rawData !== null ? rawData.features[0] : (layers[0] as any).toGeoJSON();
   let clipping = getClippingPoly(layers);
 
-  let operation: (a: any, b: any) => any;
+  let operation: (a: any, b: any, options?: any) => any;
   if (op === OPERATIONS.INTERSECTION) {
     operation = martinez.intersection;
   } else if (op === OPERATIONS.UNION) {
@@ -190,17 +254,27 @@ function run(op: number) {
     operation = martinez.xor;
   }
 
+  const subjectPayloads = buildPayloads(subject, "Subject");
+  const clippingPayloads = buildPayloads(clipping, "Clipping");
+
   console.time("martinez");
-  const result = operation(
+  const resultWithPayloads = operation(
     subject.geometry.coordinates,
-    clipping.geometry.coordinates
+    clipping.geometry.coordinates,
+    {
+      subjectPayloads,
+      clippingPayloads,
+      includePayloads: true,
+    }
   );
   console.timeEnd("martinez");
 
-  console.log("result", result);
+  console.log("result", resultWithPayloads);
   results.clearLayers();
+  payloadEdges.clearLayers();
 
-  if (result !== null) {
+  if (resultWithPayloads !== null) {
+    const result = resultWithPayloads.coordinates;
     results.addData({
       type: "Feature",
       geometry: {
@@ -208,6 +282,7 @@ function run(op: number) {
         coordinates: result,
       },
     });
+    renderPayloadEdges(resultWithPayloads);
 
     setTimeout(function () {
       console.time("jsts");

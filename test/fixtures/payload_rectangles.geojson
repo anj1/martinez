@@ -1,0 +1,21 @@
+{
+  "type": "FeatureCollection",
+  "features": [
+    {
+      "type": "Feature",
+      "properties": { "name": "Subject rectangle" },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [[[0, 0], [4, 0], [4, 4], [0, 4], [0, 0]]]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": { "name": "Clipping rectangle" },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [[[2, -1], [5, -1], [5, 2], [2, 2], [2, -1]]]
+      }
+    }
+  ]
+}

@@ -38,6 +38,39 @@ const intersection = {
 `<Operation>` is an enum of `{ INTERSECTION: 0, UNION: 1, DIFFERENCE: 2, XOR: 3 }` in case you have to decide programmatically
 which operation do you need
 
+### Payloads
+
+All operations accept an optional third argument for per-edge payloads. Payloads are passed in arrays that mirror the input geometry shape, except each ring has one payload per edge instead of one value per coordinate. For a closed ring, `payloads[0]` describes the edge from `ring[0]` to `ring[1]`, and so on through `ring[ring.length - 2]` to `ring[ring.length - 1]`.
+
+When `includePayloads` is true, the result is `{ coordinates, payloads }`. The output payloads mirror the output `MultiPolygon`, and `payloads[p][r][i]` identifies the source edge for the output edge from `coordinates[p][r][i]` to `coordinates[p][r][i + 1]`. If a source edge is split by the sweepline, both output pieces keep the same payload reference.
+
+The demo includes a payload example at `#payloads`; colored output edges expose their payload labels on hover.
+
+```js
+const subjectPayloads = [[
+  { id: "subject-bottom" },
+  { id: "subject-right" },
+  { id: "subject-top" },
+  { id: "subject-left" }
+]];
+
+const clippingPayloads = [[
+  { id: "clipping-bottom" },
+  { id: "clipping-right" },
+  { id: "clipping-top" },
+  { id: "clipping-left" }
+]];
+
+const result = martinez.intersection(subject, clipping, {
+  subjectPayloads,
+  clippingPayloads,
+  includePayloads: true
+});
+
+console.log(result.coordinates);
+console.log(result.payloads);
+```
+
 ### Benchmarks
 
 ```

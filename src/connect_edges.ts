@@ -172,6 +172,7 @@ export default function connectEdges(sortedEvents) {
 
       markAsProcessed(pos);
       contour.points.push(resultEvents[pos].point);
+      contour.payloads.push(resultEvents[pos].payload);
 
       pos = nextPos(pos, resultEvents, processed, origPos);
 

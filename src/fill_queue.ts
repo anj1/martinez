@@ -2,7 +2,14 @@ import Queue from "tinyqueue";
 import SweepEvent from "./sweep_event";
 import compareEvents from "./compare_events";
 import { DIFFERENCE } from "./operation";
-import { Position, Polygon, MultiPolygon, BBox } from "./types";
+import {
+  Position,
+  Polygon,
+  MultiPolygon,
+  BBox,
+  PayloadRing,
+  PayloadMultiPolygon,
+} from "./types";
 
 const max = Math.max;
 const min = Math.min;
@@ -15,7 +22,8 @@ function processPolygon(
   depth: number,
   Q: any,
   bbox: BBox,
-  isExteriorRing: boolean
+  isExteriorRing: boolean,
+  payloads?: PayloadRing
 ): void {
   let i: number,
     len: number,
@@ -29,6 +37,7 @@ function processPolygon(
     e1 = new SweepEvent(s1, false, undefined, isSubject);
     e2 = new SweepEvent(s2, false, e1, isSubject);
     e1.otherEvent = e2;
+    e1.payload = e2.payload = payloads?.[i];
 
     if (s1[0] === s2[0] && s1[1] === s2[1]) {
       continue; // skip collapsed edges, or it breaks
@@ -64,7 +73,9 @@ export default function fillQueue(
   clipping: MultiPolygon,
   sbbox: BBox,
   cbbox: BBox,
-  operation: number
+  operation: number,
+  subjectPayloads?: PayloadMultiPolygon,
+  clippingPayloads?: PayloadMultiPolygon
 ) {
   const eventQueue = new Queue(undefined, compareEvents);
   let polygonSet: Polygon,
@@ -85,7 +96,8 @@ export default function fillQueue(
         contourId,
         eventQueue,
         sbbox,
-        isExteriorRing
+        isExteriorRing,
+        subjectPayloads?.[i]?.[j]
       );
     }
   }
@@ -102,7 +114,8 @@ export default function fillQueue(
         contourId,
         eventQueue,
         cbbox,
-        isExteriorRing
+        isExteriorRing,
+        clippingPayloads?.[i]?.[j]
       );
     }
   }

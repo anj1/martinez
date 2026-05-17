@@ -1,5 +1,5 @@
 import { NORMAL, EdgeType } from './edge_type';
-import { Position } from './types';
+import { Payload, Position } from './types';
 
 
 export default class SweepEvent {
@@ -17,6 +17,7 @@ export default class SweepEvent {
   outputContourId: number;
   isExteriorRing: boolean;
   contourId?: number;
+  payload?: Payload;
 
   /**
    * Sweepline event
@@ -94,6 +95,7 @@ export default class SweepEvent {
     copy.isExteriorRing   = this.isExteriorRing;
     copy.inOut            = this.inOut;
     copy.otherInOut       = this.otherInOut;
+    copy.payload          = this.payload;
 
     return copy;
   }

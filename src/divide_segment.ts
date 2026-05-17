@@ -11,6 +11,7 @@ export default function divideSegment(
 ) {
   const r = new SweepEvent(p, false, se, se.isSubject);
   const l = new SweepEvent(p, true, se.otherEvent!, se.isSubject);
+  r.payload = l.payload = se.payload;
 
   /* eslint-disable no-console */
   if (equals(se.point, se.otherEvent!.point)) {
